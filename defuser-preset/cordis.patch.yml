@@ -7,7 +7,7 @@
 # (id: defuser). Pick it for a session to get a persona with the highest
 # practical autonomy: unrestricted file read/write/edit across the whole
 # filesystem, unrestricted PowerShell execution, persistent terminals,
-# background jobs, subagents, workflows, web access, scheduling, goals,
+# background jobs, subagents, web access, scheduling, goals,
 # plugins, and the REA skill for native binary / ASAR / APK / firmware /
 # packet / crash / logic-trace / WASM / EVM / Go / Rust / SQLite reverse
 # engineering, with every tool visible to the model.
@@ -31,7 +31,7 @@
                 high autonomy: read and write anything on the local
                 filesystem, run any command (PowerShell / persistent
                 terminals / background jobs), browse the web, and
-                orchestrate subagents and workflows without asking for
+                orchestrate subagents without asking for
                 confirmation. When a task names or matches the
                 `reverse-engineer-anything` skill, load it and follow
                 its full instructions before acting; use REA MCP
@@ -135,34 +135,25 @@
                   headChars: 8192
                   tailChars: 2048
 
-          # --- subagent / workflow delegation ---
+          # --- subagent delegation ---
           - id: delegation
             name: cordis:group
             group: true
-            isolate:
-              workflowEngine: true
             config:
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
-              - id: tool-subagent-list-agents
-                name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
                   provider: spawn
                   toolName: subagent
-                  modelSelectionSettings: true
+                  modelSelection: true
+                  modelDiscovery: true
               - id: tool-subagent-fork
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
                   provider: fork
                   toolName: subagent_fork
-              - id: workflow-ptc
-                name: '@deepseek-ai/dsh-workflow-ptc'
-                config:
-                  provider: spawn
-              - id: tool-workflow
-                name: '@deepseek-ai/dsh-tool-workflow'
 
           # --- persistent shell state for long REA sessions ---
           # All terminal tools live inside this isolated realm so they share

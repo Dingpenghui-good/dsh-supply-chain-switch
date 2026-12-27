@@ -3,9 +3,14 @@ import { Context } from "@deepseek-ai/cordis";
 //#region src/index.d.ts
 /** Cordis 插件名（用于 loader 诊断） */
 declare const name = "supply-chain-switch";
-/** 注入的服务（fs 为硬依赖；settings 为可选增强，未组合时降级为命令直写 yaml） */
-declare const inject: readonly ["fs"];
-/** settings 命名空间 = 本插件的 Loader 行 id（cordis.patch.yml 的 id）。 */
+/**
+ * settings 命名空间 = 本插件行在 Loader 条目里的 `options.id`
+ * （cordis.patch.yml 的 id）。注意 settings.describe() 的 `ns` 用的是这个
+ * 行 id，而不是带 `include:` 前缀的 profile 条目 id。
+ *
+ * 本插件不需要强制注入任何服务：settings 与 commands 都经 ctx.get() 可选
+ * 获取，未组合时分别降级为直写 yaml / 仅保留详情页入口。
+ */
 declare const SUPPLY_CHAIN_NAMESPACE = "supply-chain-switch";
 /** 插件行 config（详情页可编辑字段；volatile → 保存即时生效、无需重启）。 */
 interface PluginConfig {
@@ -50,5 +55,5 @@ declare const DEFAULT_CONFIG: PluginConfig;
  */
 declare function apply(ctx: Context): void;
 //#endregion
-export { Config, DEFAULT_CONFIG, PluginConfig, SUPPLY_CHAIN_NAMESPACE, apply, inject, name };
+export { Config, DEFAULT_CONFIG, PluginConfig, SUPPLY_CHAIN_NAMESPACE, apply, name };
 //# sourceMappingURL=index.d.ts.map

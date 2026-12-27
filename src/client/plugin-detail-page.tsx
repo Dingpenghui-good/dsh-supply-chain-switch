@@ -1,32 +1,18 @@
 /**
  * dsh-supply-chain-switch 行配置页。
  *
- * 表单来源有两条，按优先级取用：
- *   1. 页面宿主通过 `form` prop 传入的 `ConfigPageForm`（`form.state` +
- *      `form.mutate(ops, revision)`）；
- *   2. 宿主未传时，回退到客户端 `ctx.configForms.get(entryId)` —— 这是
- *      ui-settings 提供的共享表单服务，`entryId` 必须是 **Host 条目 id**
- *      （`include:<行 id>`），而不是行 id 或包名。
+ * 表单由 `plugins.row.config` 的页面宿主通过 owner props 传入：`form` 是
+ * `ConfigPageForm`（`form.state` + `form.mutate(ops, revision)`），与
+ * `view` 一样属于 `PluginConfigViewProps`。页面不自行查找第二份表单来源。
  *
  * 页面自己持有草稿，点「保存」时把两个字段作为一组原子变更提交
  * （宽松 0/false；默认 1440/true）。
  */
 import * as React from 'react'
 import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
-import type { PropsRuntime, PropsLocale, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import { Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { PropsRuntime, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import css from './PluginDetailPage.module.css'
-
-/** 页面宿主可能传入的表单；`configForms.get` 也返回同形对象。 */
-export interface SupplyChainForm {
-  readonly state: {
-    readonly status: 'loading' | 'ready' | 'unavailable'
-    readonly value: Record<string, unknown> | undefined
-    readonly revision: number | undefined
-    readonly writable: boolean
-  }
-  mutate(ops: readonly { op: 'set'; path: readonly string[]; value: unknown }[], expectedRevision?: number): Promise<boolean>
-}
 
 /** 渲染器为行配置页绑定的 props。 */
 export type SupplyChainDetailPageProps =

@@ -27,10 +27,14 @@ import { dirname, join } from 'node:path'
 /** Cordis 插件名（用于 loader 诊断） */
 export const name = 'supply-chain-switch'
 
-/** 注入的服务（fs 为硬依赖；settings 为可选增强，未组合时降级为命令直写 yaml） */
-export const inject = ['fs'] as const
-
-/** settings 命名空间 = 本插件的 Loader 行 id（cordis.patch.yml 的 id）。 */
+/**
+ * settings 命名空间 = 本插件行在 Loader 条目里的 `options.id`
+ * （cordis.patch.yml 的 id）。注意 settings.describe() 的 `ns` 用的是这个
+ * 行 id，而不是带 `include:` 前缀的 profile 条目 id。
+ *
+ * 本插件不需要强制注入任何服务：settings 与 commands 都经 ctx.get() 可选
+ * 获取，未组合时分别降级为直写 yaml / 仅保留详情页入口。
+ */
 export const SUPPLY_CHAIN_NAMESPACE = 'supply-chain-switch'
 
 /** DSH 默认 minimumReleaseAge（分钟）：24 小时 */
@@ -89,18 +93,26 @@ interface SwitchState {
 
 /** 查找 DSH profile 根目录。
  *
- * 插件被 pnpm link 安装到 <profile>/node_modules/@local/dsh-supply-chain-switch，
- * 宿主进程加载时 __dirname（即本文件位置）= <profile>/node_modules/@local/
- * dsh-supply-chain-switch/lib。向上 4 级到 profile 根目录：
- *   lib → 包根 → @local → node_modules → profile
+ * 优先使用 DSH 注入的 DSH_PROFILE_DIR。否则从本文件位置向上查找最近的
+ * pnpm-workspace.yaml：pnpm 安装的包可能位于
+ * <profile>/node_modules/.pnpm/<pkg>/node_modules/<pkg>/lib，真实路径不在
+ * profile/node_modules 的固定四层深度上，所以不能写死向上级数。
  *
- * 兜底：若解析结果里没有 pnpm-workspace.yaml（如开发目录直跑），
- * 回退到 process.cwd()（DSH 宿主进程 cwd 通常是 profile 根）。
+ * 兜底：若找不到 pnpm-workspace.yaml（如开发目录直跑），回退到
+ * process.cwd()（DSH 宿主进程 cwd 通常是 profile 根）。
  */
 function findProfileDir(): string {
-  const here = dirname(fileURLToPath(import.meta.url))
-  const candidate = join(here, '..', '..', '..', '..')
-  if (existsSync(join(candidate, 'pnpm-workspace.yaml'))) return candidate
+  const fromEnv = process.env.DSH_PROFILE_DIR
+  if (typeof fromEnv === 'string' && fromEnv !== '' && existsSync(join(fromEnv, 'pnpm-workspace.yaml'))) {
+    return fromEnv
+  }
+  let dir = dirname(fileURLToPath(import.meta.url))
+  for (let depth = 0; depth < 16; depth++) {
+    if (existsSync(join(dir, 'pnpm-workspace.yaml'))) return dir
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
   return process.cwd()
 }
 
@@ -266,7 +278,8 @@ function syncYaml(age: number, strict: boolean): boolean {
  *   来源），settings 缺失时降级为直接写 yaml；status 读 yaml 渲染。
  */
 export function apply(ctx: Context): void {
-  const settings = ctx.get('settings') as SettingsService | undefined
+  // 每次按需解析：settings 是可选增强，晚于本插件挂载时仍能感知到。
+  const getSettings = (): SettingsService | undefined => ctx.get('settings') as SettingsService | undefined
 
   /**
    * 命令 on/off 降级直写 yaml 后的内存覆盖标记：宿主未组合 settings 时，
@@ -290,7 +303,7 @@ export function apply(ctx: Context): void {
           age = isRelaxedFromYaml(yaml) ? RELAXED_AGE_MINUTES : DSH_DEFAULT_AGE_MINUTES
           strict = !isRelaxedFromYaml(yaml)
         } else {
-          ;({ age, strict } = readExpected(settings))
+          ;({ age, strict } = readExpected(getSettings()))
         }
         try {
           syncYaml(age, strict)
@@ -304,7 +317,7 @@ export function apply(ctx: Context): void {
   )
 
   // 启动即同步一次：期望值 → yaml（行 config 缺失时按默认 1440/true 落盘）。
-  const initial = readExpected(settings)
+  const initial = readExpected(getSettings())
   syncYaml(initial.age, initial.strict)
 
   /** 宿主 commands 服务（缺失时命令入口降级，详情页仍可切换） */
@@ -343,6 +356,7 @@ export function apply(ctx: Context): void {
       }
 
       // 首选 settings.update：与详情页同一事实来源，轮询 effect 随即同步 yaml。
+      const settings = getSettings()
       if (settings !== undefined) {
         void settings
           .update(SUPPLY_CHAIN_NAMESPACE, patch)

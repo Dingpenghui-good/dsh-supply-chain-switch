@@ -2,6 +2,17 @@
 
 DSH 插件：随时开启/关闭 DSH 的 supply-chain（`minimumReleaseAge`）策略，让刚发布的 npm 包可被安装。
 
+## 兼容性
+
+当前版本 `2.0.0` 适配并在 **DSH 0.4.0-rc.1** 上验证：
+
+- `engines.dsh`：`^0.4.0-rc.1`（0.4 版本线；不再支持 DSH 0.2.x / 0.3.x，旧版 DSH 请使用 1.1.2）
+- Node.js：`^24.22.3 || >=26.13.1`（与 DSH 0.4.0-rc.1 一致）
+- 运行时由 DSH 提供：Cordis 4.3.0、Schemastery 3.21.0
+- 客户端按 React 19 编译，样式经客户端注册 `meta` 提供
+
+升级到 2.0.0 前请确认 DSH 已升级到 0.4.0-rc.1 或更高的 0.4 版本；这是一个破坏性的大版本（停止支持旧 DSH）。
+
 ## 背景
 
 DSH 的 `plugin_manager` 安装 npm 包时默认启用 pnpm 的供应链策略：
@@ -65,7 +76,12 @@ commands / settings 服务），重启 DSH 即可让命令与详情页开关注�
 cd dsh-supply-chain-switch
 pnpm install          # 安装 tsdown / typescript / lightningcss 等 dev 依赖
 pnpm build            # tsdown：宿主 ESM (lib/index.js) + 客户端 CJS (lib/client.js)
+pnpm typecheck        # TypeScript 检查（按 DSH 0.4.0-rc.1 / React 19 类型）
+pnpm test             # engines-check 兼容性检查 + 隔离 profile 上的 Host 行为回归
 ```
+
+`pnpm test` 的 Host 回归（`test/host-integration.mjs`）只用系统临时目录里的隔离
+profile（通过 `DSH_PROFILE_DIR`），不会改写本仓库或真实的 DSH profile。
 
 ## 注意
 

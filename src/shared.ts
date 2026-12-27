@@ -7,13 +7,6 @@
 /** settings 命名空间 = 本插件的 Loader 行 id（cordis.patch.yml 的 id）。 */
 export const SUPPLY_CHAIN_NAMESPACE = 'supply-chain-switch'
 
-/**
- * Host 条目 id —— `configForms.get()` 要的键。
- * Loader 给 bundle patch 插入的行加 `include:` 前缀，因此这里是
- * `include:<行 id>`，既不是行 id 也不是包名。
- */
-export const SUPPLY_CHAIN_ENTRY_ID = `include:${SUPPLY_CHAIN_NAMESPACE}`
-
 /** npm 包名：`plugins.bundle.config` slot 的 key。 */
 export const PLUGIN_PACKAGE_NAME = '@dingpenghui/dsh-supply-chain-switch'
 

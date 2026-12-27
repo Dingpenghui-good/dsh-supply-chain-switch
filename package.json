@@ -1,6 +1,6 @@
 {
   "name": "@dingpenghui/dsh-supply-chain-switch",
-  "version": "1.1.2",
+  "version": "2.0.0",
   "description": "DSH plugin: toggle the supply-chain (minimumReleaseAge) policy on/off — /supply-chain on|off|status lets you install just-published npm packages or restore DSH's default 24h cooldown",
   "type": "module",
   "main": "./lib/index.js",
@@ -19,7 +19,9 @@
   "files": [
     "lib",
     "src",
+    "test",
     "cordis.patch.yml",
+    "engines-check.mjs",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -35,8 +37,7 @@
         "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-slots",
-        "@deepseek-ai/dsh-client-ui-plugin-manager",
-        "@deepseek-ai/dsh-client-store"
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
       ],
       "platform": "web"
     }
@@ -57,35 +58,35 @@
     "url": "git+https://github.com/dingpenghui-good/dsh-supply-chain-switch.git"
   },
   "scripts": {
-    "test": "node engines-check.mjs",
+    "test": "node engines-check.mjs && node test/host-integration.mjs",
     "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json",
     "dev": "tsdown --watch",
-    "prepublishOnly": "pnpm run typecheck && pnpm run build && node engines-check.mjs"
+    "prepublishOnly": "pnpm run typecheck && pnpm run build && pnpm test"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.0.4",
-    "@deepseek-ai/schemastery": "^3.18.4"
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/schemastery": "~3.21.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.0.4",
-    "@deepseek-ai/schemastery": "^3.18.4",
-    "@deepseek-ai/dsh-client-locale": "0.2.0-rc.1",
-    "@deepseek-ai/dsh-client-store": "0.2.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.2.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-primitives": "0.2.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-renderer": "0.2.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-settings": "0.2.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-slots": "0.2.0-rc.1",
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/schemastery": "3.21.0",
+    "@deepseek-ai/dsh-client-locale": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-slots": "0.4.0-rc.1",
     "@types/node": "^24.0.0",
-    "@types/react": "^18.3.31",
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
     "lightningcss": "^1.33.0",
     "tsdown": "^0.22.14",
     "typescript": "^5.9.3"
   },
   "engines": {
-    "dsh": ">=0.2.0-rc.1 <0.3.0-0",
-    "node": ">=22.0.0"
+    "dsh": "^0.4.0-rc.1",
+    "node": "^24.22.3 || >=26.13.1"
   },
   "publishConfig": {
     "access": "public",

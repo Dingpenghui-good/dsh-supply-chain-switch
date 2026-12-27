@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { basename, dirname, resolve as resolvePath, sep } from 'node:path'
+import { dirname, relative, resolve as resolvePath, sep } from 'node:path'
 import { defineConfig } from 'tsdown'
 import { transform } from 'lightningcss'
 
@@ -8,6 +8,9 @@ const PLUGIN_ID = '@dingpenghui/dsh-supply-chain-switch'
 
 const CSS_VIRTUAL_PREFIX = '\0dsh-scc-css:'
 const CSS_VIRTUAL_SUFFIX = '.mjs'
+const CSS_META_PLACEHOLDER = '__DSH_CSS_STYLESHEETS__'
+/** Stylesheet text collected while bundling, keyed by the path within the package. */
+const collectedStylesheets = new Map<string, string>()
 const CLIENT_EXTERNALS = [
   'react',
   'react/jsx-runtime',
@@ -17,12 +20,18 @@ const CLIENT_EXTERNALS = [
   '@deepseek-ai/cosmokit',
   '@deepseek-ai/schemastery',
   '@deepseek-ai/dsh-client-ui-slots',
+  '@deepseek-ai/dsh-client-ui-slots/client',
   '@deepseek-ai/dsh-client-locale',
+  '@deepseek-ai/dsh-client-locale/client',
   '@deepseek-ai/dsh-client-ui-primitives',
+  '@deepseek-ai/dsh-client-ui-primitives/client',
   '@deepseek-ai/dsh-client-ui-renderer',
+  '@deepseek-ai/dsh-client-ui-renderer/client',
   '@deepseek-ai/dsh-client-ui-settings',
+  '@deepseek-ai/dsh-client-ui-settings/client',
   '@deepseek-ai/dsh-client-store',
   '@deepseek-ai/dsh-client-ui-plugin-manager',
+  '@deepseek-ai/dsh-client-ui-plugin-manager/client',
 ] as const
 
 const INLINE_SAFE = /^@deepseek-ai\/dsh-(host-apiproxy|session|llm|tools|brand)(\/|$)/
@@ -100,18 +109,32 @@ export default defineConfig([
           })
           const classMap: Record<string, string> = {}
           for (const [local, exp] of Object.entries(cssExports ?? {})) classMap[local] = exp.name
-          return [
-            `const css = ${JSON.stringify(code.toString())};`,
-            `const tagId = ${JSON.stringify(`${PLUGIN_ID}/${basename(fileId)}`)};`,
-            "if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(tagId) + ']') === null) {",
-            "  const tag = document.createElement('style');",
-            `  tag.dataset.plugin = ${JSON.stringify(PLUGIN_ID)};`,
-            '  tag.dataset.pluginCss = tagId;',
-            '  tag.textContent = css;',
-            '  document.head.appendChild(tag);',
-            '}',
-            `export default ${JSON.stringify(classMap)};`,
-          ].join('\n')
+          // DSH 0.2.2-rc.2+ installs package styles from registration `meta`
+          // (the renderer owns the <style> elements and removes them on
+          // eviction/replacement). The factory only contributes the class map;
+          // the stylesheet text reaches `meta` through the placeholder below.
+          const packagePath = relative(process.cwd(), fileId).split(sep).join('/')
+          collectedStylesheets.set(packagePath, code.toString())
+          return `export default ${JSON.stringify(classMap)};`
+        },
+      },
+      {
+        name: 'dsh-css-meta',
+        generateBundle(_options: unknown, bundle: Record<string, { type?: string; code?: string }>) {
+          const stylesheets = [...collectedStylesheets.entries()]
+            .map(([path, css]) => `${JSON.stringify(path)}:{text:()=>${JSON.stringify(css)}}`)
+            .join(',')
+          const literal = `{${stylesheets}}`
+          let replaced = 0
+          for (const output of Object.values(bundle)) {
+            if (output.type !== 'chunk' || typeof output.code !== 'string') continue
+            if (!output.code.includes(CSS_META_PLACEHOLDER)) continue
+            output.code = output.code.split(CSS_META_PLACEHOLDER).join(literal)
+            replaced++
+          }
+          if (replaced === 0) {
+            throw new Error(`client bundle: "${CSS_META_PLACEHOLDER}" was not found; the stylesheet meta was not wired`)
+          }
         },
       },
       {
@@ -129,7 +152,7 @@ export default defineConfig([
     outputOptions: {
       entryFileNames: 'client.js',
       banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(PLUGIN_ID)}, factory: (require) => {`,
-      footer: 'return module.exports; } });',
+      footer: `return module.exports; }, meta: () => ({ stylesheets: ${CSS_META_PLACEHOLDER} }) });`,
       intro: 'var module = { exports: {} }; var exports = module.exports;',
     },
   },
